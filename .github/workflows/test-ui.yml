@@ -1,0 +1,27 @@
+name: Mobile browser acceptance
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'index.html'
+      - 'scripts/test_ui.cjs'
+      - '.github/workflows/test-ui.yml'
+permissions:
+  contents: read
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.51.1 leaflet@1.9.4
+      - run: npx playwright install --with-deps chromium
+      - name: Test actual mobile layout and interactions
+        run: |
+          python3 -m http.server 8765 >/tmp/linda-http.log 2>&1 &
+          node scripts/test_ui.cjs
