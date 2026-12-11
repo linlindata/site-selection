@@ -1,5 +1,6 @@
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
+const catalog = require('../data/explore.json');
 (async()=>{
  const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
  try{
@@ -12,9 +13,9 @@ const assert = require('node:assert/strict');
  await page.goto('http://127.0.0.1:8765/',{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>document.querySelectorAll('#exploreCards .clusterCard').length===9);
  assert.equal(await page.locator('#exploreCity option').count(),23);
- assert.equal(await page.locator('#exploreCount').textContent(),'669');
+ assert.equal(await page.locator('#exploreCount').textContent(),catalog.total.toLocaleString('zh-TW'));
  assert.equal(await page.locator('#detailWorkspace').isVisible(),false);
- assert.equal(await page.locator('#exploreCards .clusterMetric strong').first().textContent(),'879');
+ assert.equal(await page.locator('#exploreCards .clusterMetric strong').first().textContent(),catalog.counties['臺北市'][0].activity.toLocaleString('zh-TW'));
  await page.locator('#exploreCards .bookmark').nth(0).click();
  await page.locator('#exploreCards .bookmark').nth(1).click();
  assert.equal(await page.locator('#exploreCompare').isVisible(),true);
@@ -24,7 +25,7 @@ const assert = require('node:assert/strict');
  const counts=await page.locator('#exploreCards .clusterCard').evaluateAll(cards=>cards.map(c=>Number(c.querySelectorAll('.clusterMetric strong')[1].textContent.replace(/,/g,''))));
  assert.deepEqual(counts,[...counts].sort((a,b)=>b-a));
  await page.locator('#exploreCity').selectOption('新北市');
- assert.equal(await page.locator('#exploreResultCount').textContent(),'35 個候選點');
+ assert.equal(await page.locator('#exploreResultCount').textContent(),catalog.counties['新北市'].length+' 個候選點');
  await page.locator('#exploreSearch').fill('板橋');
  await page.waitForFunction(()=>document.querySelectorAll('#exploreCards .clusterCard').length>0);
  assert.ok((await page.locator('#exploreCards .clusterCard h3').allTextContents()).every(x=>x.includes('板橋')));
