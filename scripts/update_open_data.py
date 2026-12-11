@@ -67,28 +67,45 @@ def population():
         except Exception as e:print(period,type(e).__name__,str(e)[:300])
     raise ValueError("No complete recent population month")
 def income():
-    # Official open data catalog explicitly links the 111 annual national CSV.
+    # National tax statistics: preserve official district totals; never average village medians.
     url="https://www.fia.gov.tw/WEB/fia/ias/ias111/111_165-9.csv"
-    data={};city="";area=None
     records=rows(get(url))
     print("income columns",list(records[0]) if records else [])
-    print("income sample",[(field(r,"鄉鎮市區","鄉鎮市區別"),field(r,"村里","村里別")) for r in records[:12]])
+    data={};city="";area=None
+    total_labels={"合計","總計","小計","總合計","全區","全鄉","全鎮","全市","全區合計","全鄉合計","全鎮合計","全市合計"}
     for r in records:
-        c=norm(field(r,"縣市","縣市別","縣市名稱"));d=norm(field(r,"鄉鎮市區","鄉鎮市區別"));v=norm(field(r,"村里","村里別"))
-        if c in CITIES.values():city=c
-        if d in CITIES.values():
-            city=d;area=None;continue
-        if d:
-            area=district(d,city)
-            if area:city=area[:3]
-        # Only published district totals; do not average village medians.
-        if not area or v not in ("合計","總計","小計","總合計","全區","全鄉","全鎮","全市","全區合計"):continue
-        a=num(field(r,"平均數","平均數(千元)"));m=num(field(r,"中位數","中位數(千元)"));n=num(field(r,"納稅單位(戶)","納稅單位"))
-        if a is None or m is None or n is None or n<=0 or a<=0 or m<=0:continue
-        if area in data:raise ValueError("Ambiguous district total rows")
-        data[area]={"average":round(a*1000),"median":round(m*1000),"taxUnits":int(n)}
-    print("income validated totals",len(data))
-    if len(data)<300:raise ValueError("National income district totals not confidently identified")
+        raw=norm(field(r,"縣市別","縣市","縣市名稱"))
+        d=norm(field(r,"鄉鎮市區","鄉鎮市區別"))
+        v=norm(field(r,"村里","村里別"))
+        # The national CSV uses a combined geography in its first column.
+        # Recognize only explicit city/district text, never infer district from village name.
+        new_area=None
+        for label in (raw,d):
+            if not label:continue
+            for c in CITIES.values():
+                if label.startswith(c):
+                    if c!=city:area=None
+                    city=c
+                    break
+            if label==city:
+                area=None
+                continue
+            clean=re.sub(r"(合計|小計|總計)$","",label)
+            candidate=district(clean,city)
+            if candidate and candidate!=city:new_area=candidate
+        if new_area:area=new_area
+        if not area:continue
+        is_total=(v in total_labels or v in (area,area[3:]) or v in (area+"合計",area[3:]+"合計"))
+        if not is_total:continue
+        n=num(field(r,"納稅單位(戶)","納稅單位"));a=num(field(r,"平均數","平均數(千元)"));m=num(field(r,"中位數","中位數(千元)"))
+        if a is None or m is None or n is None or min(a,m,n)<=0:continue
+        value={"average":round(a*1000),"median":round(m*1000),"taxUnits":int(n)}
+        if area in data and data[area]!=value:raise ValueError("Ambiguous district totals "+area)
+        data[area]=value
+    print("income geography sample",[(field(r,"縣市別","縣市","縣市名稱"),field(r,"鄉鎮市區"),field(r,"村里")) for r in records[:15]],flush=True)
+    print("income total labels",[(field(r,"縣市別","縣市"),field(r,"村里")) for r in records if "合計" in field(r,"村里") or "小計" in field(r,"村里")][:15],flush=True)
+    print("income validated totals",len(data),flush=True)
+    if len(data)<300 or len({k[:3] for k in data})<20:raise ValueError("National income district totals not confidently identified")
     emit("income",data,url,"111年度（2022）")
 def rent():
     url="https://plvr.land.moi.gov.tw/opendata/lvr_landCcsv.zip"
