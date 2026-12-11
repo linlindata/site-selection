@@ -24,7 +24,12 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/
+          git add data/population.json data/income.json data/rent.json data/status.json 2>/dev/null || git add -A -- data/
           if git diff --cached --quiet; then exit 0; fi
           git commit -m "Refresh government open data"
-          git push
+          for attempt in 1 2 3; do
+            git pull --rebase origin main && git push origin main && exit 0
+            if [ -d .git/rebase-merge ] || [ -d .git/rebase-apply ]; then git rebase --abort; fi
+            sleep 5
+          done
+          exit 1
