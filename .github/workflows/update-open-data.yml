@@ -1,0 +1,30 @@
+name: Update government open data
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '25 1 * * *'
+  push:
+    paths:
+      - 'scripts/update_open_data.py'
+      - '.github/workflows/update-open-data.yml'
+permissions:
+  contents: write
+concurrency:
+  group: government-open-data
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and aggregate official data
+        run: python3 scripts/update_open_data.py
+      - name: Save validated snapshots
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Refresh government open data"
+          git push
