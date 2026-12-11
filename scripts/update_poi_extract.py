@@ -10,6 +10,9 @@ R=2000
 SOURCE="https://download.geofabrik.de/asia/taiwan-latest.osm.pbf"
 KEYS=("name","name:zh-Hant","shop","amenity","railway","highway")
 records=defaultdict(list)
+GRID=40
+cells=defaultdict(list)
+
 def matches(t):
     return bool(t.get("shop")) or t.get("amenity") in ("restaurant","cafe","fast_food","parking") or t.get("railway") in ("station","halt","subway_entrance") or t.get("highway")=="bus_stop"
 def distance(a,b,c,d):
@@ -17,9 +20,12 @@ def distance(a,b,c,d):
     return 6371000*2*math.asin(min(1,math.sqrt(x)))
 def add(kind,id,t,lat,lon):
     if not all(map(math.isfinite,(lat,lon))):return
+    record={"type":kind,"id":id,"lat":round(lat,7),"lon":round(lon,7),"tags":{k:t[k] for k in KEYS if k in t}}
+    cell=f"{math.floor(lat*GRID)}_{math.floor(lon*GRID)}"
+    cells[cell].append(record)
     for key,(a,b) in SITES.items():
         if distance(a,b,lat,lon)<=R+15:
-            records[key].append({"type":kind,"id":id,"lat":lat,"lon":lon,"tags":{k:t[k] for k in KEYS if k in t}})
+            records[key].append(record)
 class Handler(osmium.SimpleHandler):
     def node(self,n):
         if matches(n.tags) and n.location.valid():add("node",n.id,n.tags,n.location.lat,n.location.lon)
@@ -39,6 +45,18 @@ with osmium.io.Reader(pbf) as reader:
     stamp=reader.header().get("osmosis_replication_timestamp")
 Handler().apply_file(pbf,locations=True,idx="flex_mem")
 now=datetime.now(timezone.utc).isoformat()
+total=sum(len(a) for a in cells.values())
+if total<50000 or len(cells)<100:raise SystemExit(f"National index failed validation: {total} points / {len(cells)} cells")
+# Validate all preset areas before publishing the national index.
+if any(len(records[k])<100 for k in SITES):raise SystemExit("Preset coverage check failed")
+grid_dir=OUT/"grid";grid_dir.mkdir(exist_ok=True)
+for key,a in cells.items():
+    (grid_dir/(key+".json")).write_text(json.dumps(a,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
+for old in grid_dir.glob("*.json"):
+    if old.stem not in cells:old.unlink()
+manifest={"schema":1,"scale":GRID,"source":SOURCE,"osmUpdated":stamp or None,"fetchedAt":now,"total":total,"cells":{k:len(v) for k,v in cells.items()},"coverage":"Taiwan Geofabrik extract; map records, not a complete census"}
+(OUT/"manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
+print("national grid",total,len(cells),flush=True)
 status={}
 for key,center in SITES.items():
     a=records[key]
