@@ -8,13 +8,18 @@ OUT=ROOT/"data"/"poi"; OUT.mkdir(parents=True,exist_ok=True)
 SITES={"taipei-zhongshan":(25.052,121.521),"taipei-xinyi":(25.041,121.565),"taichung-xitun":(24.163,120.647),"kaohsiung-center":(22.627,120.301)}
 R=2000
 SOURCE="https://download.geofabrik.de/asia/taiwan-latest.osm.pbf"
-KEYS=("name","name:zh-Hant","shop","amenity","railway","highway")
+KEYS=("name","name:zh-Hant","shop","amenity","railway","highway","cuisine","leisure","tourism","healthcare","office")
+FOOD={"restaurant","cafe","fast_food","ice_cream","food_court"}
+SERVICES={"pharmacy","clinic","doctors","dentist","veterinary","bank","post_office","language_school","music_school","driving_school","prep_school","kindergarten","childcare","marketplace"}
+LEISURE={"fitness_centre","sports_centre","dance","swimming_pool"}
+TOURISM={"hotel","hostel","guest_house","motel"}
+HEALTH={"clinic","doctor","dentist","physiotherapist","optometrist"}
 records=defaultdict(list)
 GRID=40
 cells=defaultdict(list)
 
 def matches(t):
-    return bool(t.get("shop")) or t.get("amenity") in ("restaurant","cafe","fast_food","parking") or t.get("railway") in ("station","halt","subway_entrance") or t.get("highway")=="bus_stop"
+    return bool(t.get("shop")) or t.get("amenity") in FOOD|SERVICES|{"parking"} or t.get("leisure") in LEISURE or t.get("tourism") in TOURISM or t.get("healthcare") in HEALTH or t.get("office")=="educational_institution" or t.get("railway") in ("station","halt","subway_entrance") or t.get("highway")=="bus_stop"
 def distance(a,b,c,d):
     x=math.sin(math.radians(c-a)/2)**2+math.cos(math.radians(a))*math.cos(math.radians(c))*math.sin(math.radians(d-b)/2)**2
     return 6371000*2*math.asin(min(1,math.sqrt(x)))
@@ -54,7 +59,7 @@ for key,a in cells.items():
     (grid_dir/(key+".json")).write_text(json.dumps(a,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
 for old in grid_dir.glob("*.json"):
     if old.stem not in cells:old.unlink()
-manifest={"schema":1,"scale":GRID,"source":SOURCE,"osmUpdated":stamp or None,"fetchedAt":now,"total":total,"cells":{k:len(v) for k,v in cells.items()},"coverage":"Taiwan Geofabrik extract; map records, not a complete census"}
+manifest={"schema":1,"features":["cuisine","services-v1"],"scale":GRID,"source":SOURCE,"osmUpdated":stamp or None,"fetchedAt":now,"total":total,"cells":{k:len(v) for k,v in cells.items()},"coverage":"Taiwan Geofabrik extract; map records, not a complete census"}
 (OUT/"manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
 print("national grid",total,len(cells),flush=True)
 status={}
@@ -62,7 +67,7 @@ for key,center in SITES.items():
     a=records[key]
     if len(a)<100:
         print(key,"coverage check failed",len(a),flush=True);status[key]=False;continue
-    obj={"center":list(center),"coverageMeters":R,"source":SOURCE,"osmUpdated":stamp or None,"fetchedAt":now,"elements":a}
+    obj={"center":list(center),"coverageMeters":R,"features":["cuisine","services-v1"],"source":SOURCE,"osmUpdated":stamp or None,"fetchedAt":now,"elements":a}
     (OUT/(key+".json")).write_text(json.dumps(obj,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
     status[key]=True;print(key,len(a),flush=True)
 (OUT/"status.json").write_text(json.dumps({"attempted":now,"success":status}),encoding="utf-8")
