@@ -15,10 +15,34 @@ const catalog = require('../data/explore.json');
  assert.equal(await page.locator('#exploreCity option').count(),23);
  assert.equal(await page.locator('#exploreCount').textContent(),catalog.total.toLocaleString('zh-TW'));
  assert.equal(await page.locator('#detailWorkspace').isVisible(),false);
+ const layout=[];
+ for(const [width,height] of [[320,568],[360,740],[390,844],[430,932],[844,390]]){
+   await page.setViewportSize({width,height});
+   await page.evaluate(()=>window.scrollTo(0,0));
+   const v=await page.evaluate(()=>{
+     const box=id=>document.querySelector(id).getBoundingClientRect();
+     const button=box('.clusterGo'),card=box('.clusterCard');
+     const overflow=[...document.querySelectorAll('.welcomeMetrics>div,.clusterMetric,.clusterCard,.exploreFilters label')].filter(e=>e.scrollWidth>e.clientWidth+2).map(e=>e.className||e.tagName);
+     return {width:innerWidth,height:innerHeight,documentWidth:document.documentElement.scrollWidth,cardTop:Math.round(card.top),actionBottom:Math.round(button.bottom),actionHeight:Math.round(button.height),overflow};
+   });
+   assert.ok(v.documentWidth<=width+1,'Page overflow '+JSON.stringify(v));
+   assert.deepEqual(v.overflow,[],'Content clipping '+JSON.stringify(v));
+   assert.ok(v.actionHeight>=44,'Main button touch target too small');
+   if(width<600){assert.ok(v.cardTop<height,'First card not visible '+JSON.stringify(v));if(height>=740)assert.ok(v.actionBottom<=height,'First action below fold '+JSON.stringify(v))}
+   layout.push(v);
+ }
+ console.log('Mobile layout measurements',JSON.stringify(layout));
+ await page.setViewportSize({width:390,height:844});
+ await page.evaluate(()=>window.scrollTo(0,0));
+
  assert.equal(await page.locator('#exploreCards .clusterMetric strong').first().textContent(),catalog.counties['臺北市'][0].activity.toLocaleString('zh-TW'));
  await page.locator('#exploreCards .bookmark').nth(0).click();
  await page.locator('#exploreCards .bookmark').nth(1).click();
  assert.equal(await page.locator('#exploreCompare').isVisible(),true);
+ const dock=await page.locator('#compareDock').boundingBox();
+ assert.ok(dock&&dock.y>=0&&dock.y+dock.height<=844,'Comparison dock not inside viewport');
+ await page.locator('#dockCompare').click();
+ await page.locator('#exploreCards .bookmark').nth(1).scrollIntoViewIfNeeded();
  assert.equal(await page.locator('#exploreCompareTable tr').first().locator('th').count(),3);
  await page.locator('#exploreIndustry').selectOption('clothes');
  await page.locator('#exploreSort').selectOption('peers');
@@ -35,6 +59,14 @@ const catalog = require('../data/explore.json');
  assert.ok(Number((await page.locator('#total').textContent()).replace(/,/g,''))>0);
  assert.equal(await page.locator('#districtLabel').textContent(),'新北市板橋區');
  assert.ok(await page.locator('#rows tr').count()>0);
+ for(const [width,height] of [[320,568],[360,740],[390,844],[430,932],[844,390]]){
+   await page.setViewportSize({width,height});
+   const v=await page.evaluate(()=>({width:innerWidth,doc:document.documentElement.scrollWidth,mapWidth:Math.round(document.querySelector('#map').getBoundingClientRect().width),runHeight:Math.round(document.querySelector('#run').getBoundingClientRect().height)}));
+   assert.ok(v.doc<=width+1,'Detail overflow '+JSON.stringify(v));
+   assert.ok(v.mapWidth>200&&v.runHeight>=44,'Detail controls too small '+JSON.stringify(v));
+   console.log('Detail layout',JSON.stringify(v));
+ }
+ await page.setViewportSize({width:390,height:844});
  await page.locator('#stats .stat').first().click();
  assert.ok((await page.locator('#filterCount').textContent()).length>0);
  await page.locator('#backExplore').click();
