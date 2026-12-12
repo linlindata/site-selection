@@ -71,6 +71,28 @@ const catalog = require('../data/explore.json');
  await page.locator('#backExplore').click();
  assert.equal(await page.locator('#recommendWorkspace').isVisible(),true);
  console.log('PASS recommendation: mobile layout, ranking, region, budget, drill-down, return');
+ // A controlled Photon response tests the integration without consuming public geocoder quota.
+ await page.route('https://photon.komoot.io/api/**',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({features:[{properties:{name:'台北101',countrycode:'TW',street:'市府路',housenumber:'45'},geometry:{type:'Point',coordinates:[121.56447,25.03396]}},{properties:{name:'outside Taiwan',countrycode:'JP'},geometry:{type:'Point',coordinates:[139.7,35.6]}}]})}));
+ await page.locator('#modeDetail').click();
+ await page.locator('#addressQuery').fill('臺北市信義區市府路45號');
+ await page.locator('#addressSearch').click();
+ await page.waitForFunction(()=>document.querySelectorAll('#addressResults .addressResult').length===1);
+ await page.locator('#addressResults .addressResult').click();
+ assert.equal(await page.locator('#districtPick').inputValue(),'臺北市信義區');
+ assert.ok((await page.locator('#coords').textContent()).includes('25.03396'));
+ await page.locator('#run').click();
+ await page.waitForFunction(()=>document.querySelector('#status').dataset.state==='success',{},{timeout:30000});
+ assert.ok((await page.locator('#resultLocation').textContent()).includes('台北101'));
+ await page.locator('#coordinateEntry summary').click();
+ await page.locator('#coordinateQuery').fill('0,0');
+ await page.locator('#coordinateGo').click();
+ assert.ok((await page.locator('#coords').textContent()).includes('25.03396'));
+ await page.locator('#coordinateQuery').fill('25.052, 121.521');
+ await page.locator('#coordinateGo').click();
+ assert.ok((await page.locator('#coords').textContent()).includes('25.05200'));
+ assert.equal(await page.locator('#districtPick').inputValue(),'臺北市中山區');
+ console.log('PASS storefront address selection (mocked Photon), district synchronization, analysis and coordinate validation');
+
  await page.locator('#modeExplore').click();
  await page.waitForFunction(()=>document.querySelectorAll('#exploreCards .clusterCard').length===9);
  assert.equal(await page.locator('#exploreCity option').count(),23);
