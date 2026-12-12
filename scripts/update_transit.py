@@ -83,8 +83,34 @@ def rail():
         rows.append({"name":norm(x["stationName"]),"code":k,"address":str(x.get("stationAddrTw","")),"in":v["in"],"out":v["out"],"daily":round((v["in"]+v["out"])/days)})
     if len(rows)<180:raise ValueError("station mapping incomplete")
     return {"source":url,"period":f"{y}-{m:02}","count":len(valid)*days,"stations":rows,"days":days,"unit":"進出站人次合計"}
+def taoyuan():
+    # Resolve official monthly resource links from the data catalogue, with a known official fallback.
+    page=get("https://data.gov.tw/dataset/164957").decode("utf-8").replace("\\/","/")
+    links=list(dict.fromkeys(re.findall(r'https?://opendata\.tycg\.gov\.tw/api/dataset/[a-fA-F0-9-]+/resource/[a-fA-F0-9-]+/download',page)))
+    fallback="https://opendata.tycg.gov.tw/api/dataset/7a7e006b-ec19-47ad-8fc8-6640a7a72f8a/resource/3ec59f62-b35c-4469-8b8a-145f22ec8318/download"
+    candidates=list(dict.fromkeys(links[-8:][::-1]+[fallback]));best=None
+    for url in candidates:
+        try:
+            rd=csvrows(get(url)); cols={norm(k):k for k in rd.fieldnames or []}
+            required=["年度","月份","捷運站別","平均日運量"]
+            if not all(k in cols for k in required):raise ValueError("unrecognized headers "+str(cols))
+            months=defaultdict(dict)
+            for r in rd:
+                y=num(re.sub(r"[年]","",r[cols["年度"]]));m=num(re.sub(r"[月]","",r[cols["月份"]]))
+                if y<1911:y+=1911
+                name=norm(r[cols["捷運站別"]]);n=num(r[cols["平均日運量"]])
+                if not name or any(k in name for k in ("合計","總計","全線")):continue
+                if n<0 or not 1<=m<=12 or name in months[(y,m)]:raise ValueError("invalid or duplicate station")
+                months[(y,m)][name]=n
+            for (y,m),vs in months.items():
+                if len(vs)<20 or (y,m)>=(NOW.year,NOW.month):continue
+                if best is None or (y,m)>best[0]:best=((y,m),url,vs)
+        except Exception as e:print("taoyuan skipped",type(e).__name__,str(e)[:150],flush=True)
+    if not best:raise ValueError("no validated Taoyuan month")
+    (y,m),url,vs=best
+    return {"source":url,"period":f"{y}-{m:02}","count":len(vs),"stations":[{"name":k,"daily":v} for k,v in vs.items()],"unit":"官方平均日運量"}
 status={}
-for k,fn in [("taipei",taipei),("rail",rail)]:
+for k,fn in [("taipei",taipei),("rail",rail),("taoyuan",taoyuan)]:
     try:
         obj=fn();obj["updated"]=NOW.isoformat()
         (D/("transit-"+k+".json")).write_text(json.dumps(obj,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
