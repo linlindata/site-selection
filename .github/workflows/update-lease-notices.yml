@@ -1,0 +1,39 @@
+name: Refresh public lease notices
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '10 0 * * *'
+  push:
+    paths:
+      - 'scripts/update_lease_notices.py'
+      - '.github/workflows/update-lease-notices.yml'
+permissions:
+  contents: write
+concurrency:
+  group: public-lease-notices
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: python3 scripts/update_lease_notices.py
+      - name: Publish snapshot
+        run: |
+          cp data/lease-notices.json /tmp/lease-notices.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git reset --hard origin/main
+            cp /tmp/lease-notices.json data/lease-notices.json
+            git add data/lease-notices.json
+            if git diff --cached --quiet; then exit 0; fi
+            git commit -m "Refresh public lease notices"
+            if git push origin HEAD:main; then exit 0; fi
+            sleep 3
+          done
+          exit 1
