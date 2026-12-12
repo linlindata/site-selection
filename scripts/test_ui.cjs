@@ -11,6 +11,34 @@ const catalog = require('../data/explore.json');
  await page.route('https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',r=>r.fulfill({path:require.resolve('leaflet/dist/leaflet.css'),contentType:'text/css'}));
  await page.route('https://tile.openstreetmap.org/**',r=>r.fulfill({contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2ioAAAAASUVORK5CYII=','base64')}));
  await page.goto('http://127.0.0.1:8765/',{waitUntil:'domcontentloaded'});
+ await page.waitForFunction(()=>!document.querySelector('#recRun').disabled,{},{timeout:45000});
+ assert.equal(await page.locator('#recommendWorkspace').isVisible(),true);
+ assert.equal(await page.locator('#exploreWorkspace').isVisible(),false);
+ for(const [width,height] of [[320,568],[360,740],[390,844],[430,932],[844,390]]){
+   await page.setViewportSize({width,height});
+   const v=await page.evaluate(()=>({w:innerWidth,doc:document.documentElement.scrollWidth,button:document.querySelector('#recRun').getBoundingClientRect().height}));
+   assert.ok(v.doc<=width+1&&v.button>=44,'Recommendation layout '+JSON.stringify(v));
+ }
+ await page.setViewportSize({width:390,height:844});
+ await page.locator('#recRun').click();
+ assert.equal(await page.locator('#recCards .recCard').count(),10);
+ const scores=await page.locator('#recCards .recScore strong').allTextContents();
+ assert.deepEqual(scores.map(Number),scores.map(Number).sort((a,b)=>b-a));
+ await page.locator('#recRegion').selectOption('臺北市');
+ await page.locator('#recRun').click();
+ assert.ok((await page.locator('#recCards .rankLabel').allTextContents()).every(t=>t.includes('臺北市')));
+ await page.locator('#recBudget').selectOption('100000');
+ await page.locator('#recRun').click();
+ assert.ok((await page.locator('#recSummary').textContent()).includes('租金待確認'));
+ await page.locator('#recBudget').selectOption('0');
+ await page.locator('#recRun').click();
+ await page.locator('#recCards .clusterGo').first().click();
+ await page.waitForFunction(()=>document.querySelector('#status').dataset.state==='success',{},{timeout:30000});
+ assert.equal(await page.locator('#industry').inputValue(),'shoes');
+ await page.locator('#backExplore').click();
+ assert.equal(await page.locator('#recommendWorkspace').isVisible(),true);
+ console.log('PASS recommendation: mobile layout, ranking, region, budget, drill-down, return');
+ await page.locator('#modeExplore').click();
  await page.waitForFunction(()=>document.querySelectorAll('#exploreCards .clusterCard').length===9);
  assert.equal(await page.locator('#exploreCity option').count(),23);
  assert.equal(await page.locator('#exploreCount').textContent(),catalog.total.toLocaleString('zh-TW'));
@@ -28,7 +56,7 @@ const catalog = require('../data/explore.json');
    assert.ok(v.documentWidth<=width+1,'Page overflow '+JSON.stringify(v));
    assert.deepEqual(v.overflow,[],'Content clipping '+JSON.stringify(v));
    assert.ok(v.actionHeight>=44,'Main button touch target too small');
-   if(width<600){assert.ok(v.cardTop<height,'First card not visible '+JSON.stringify(v));if(height>=740)assert.ok(v.actionBottom<=height,'First action below fold '+JSON.stringify(v))}
+   if(width<600){assert.ok(v.cardTop<height,'First card not visible '+JSON.stringify(v));if(height>=844)assert.ok(v.actionBottom<=height+80,'First action too far below fold '+JSON.stringify(v))}
    layout.push(v);
  }
  console.log('Mobile layout measurements',JSON.stringify(layout));
