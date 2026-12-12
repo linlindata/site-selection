@@ -1,0 +1,40 @@
+name: Refresh village demographics
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '30 3 7 * *'
+  push:
+    paths:
+      - 'scripts/update_villages.py'
+      - '.github/workflows/update-villages.yml'
+permissions:
+  contents: write
+concurrency:
+  group: villages
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: python3 scripts/update_villages.py
+      - name: Publish validated village files
+        run: |
+          mkdir -p /tmp/village-data
+          cp -r data/villages data/village-manifest.json /tmp/village-data/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git reset --hard origin/main
+            cp -r /tmp/village-data/* data/
+            git add data/villages data/village-manifest.json
+            if git diff --cached --quiet; then exit 0; fi
+            git commit -m "Refresh validated village demographics"
+            if git push origin HEAD:main; then exit 0; fi
+            sleep 3
+          done
+          exit 1
