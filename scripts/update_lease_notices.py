@@ -22,12 +22,23 @@ def read(url):
     j=json.loads(s)
     if isinstance(j,list):return j
     if isinstance(j,dict):
-        for k in ("data","Data","records","result","rows","items"):
-            if isinstance(j.get(k),list):return j[k]
+        print("JSON root keys",list(j),flush=True)
+        def candidates(obj):
+            if isinstance(obj,list):
+                if obj and all(isinstance(x,dict) for x in obj) and any(field(x,"mark","不動產標示") for x in obj):yield obj
+                else:
+                    for x in obj:yield from candidates(x)
+            elif isinstance(obj,dict):
+                for v in obj.values():yield from candidates(v)
+        found=list(candidates(j))
+        if len(found)==1:return found[0]
     raise ValueError("unrecognized JSON structure")
 def field(r,*keys):
+    def canonical(k):return re.sub(r"[-_\s]","",str(k)).lower()
+    lookup={canonical(k):v for k,v in r.items()}
     for k in keys:
-        if k in r and r[k] is not None:return str(r[k]).strip()
+        v=lookup.get(canonical(k))
+        if v is not None and str(v).strip():return str(v).strip()
     return ""
 def parse_date(s):
     m=re.search(r"(\d{3,4})\D+(\d{1,2})\D+(\d{1,2})",s)
@@ -55,6 +66,7 @@ def normalize(r,kind):
         elif date and date<now.date().isoformat():state="已過開標日"
         elif date:state="開標日未到（請核對公告）"
     url=field(r,"bulletin_url","招標公告")
+    if url.startswith("http://esvc.fnp.gov.tw/"):url="https://"+url[len("http://"):]
     if not url.startswith("https://"):url=""
     return {"area":area,"mark":mark,"agency":field(r,"name","單位"),"type":field(r,"type","租約類別"),"bidDate":bid,"postDate":field(r,"post_date","公告日期","teaser-date","teaser_date"),"state":state,"basePrice":field(r,"base_price","競標底價"),"rentArea":field(r,"rent_area","出租面積_平方公尺","rent-area"),"use":field(r,"use","使用分區或使用地類別"),"restriction":field(r,"restriction","使用限制"),"period":field(r,"rent_period","租約期限"),"url":url}
 old={}
@@ -66,6 +78,7 @@ for kind,urls in sources.items():
     for url in urls:
         try:
             raw=read(url)
+            if raw:print(kind,"source fields",list(raw[0]),flush=True)
             if not all(isinstance(x,dict) for x in raw):raise ValueError("invalid rows")
             rows=[x for r in raw if (x:=normalize(r,kind))]
             if raw and len(rows)!=len(raw):raise ValueError("unrecognized property fields")
