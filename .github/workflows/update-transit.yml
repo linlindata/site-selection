@@ -1,0 +1,40 @@
+name: Refresh station ridership
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '20 4 15 * *'
+  push:
+    paths:
+      - 'scripts/update_transit.py'
+      - '.github/workflows/update-transit.yml'
+permissions:
+  contents: write
+concurrency:
+  group: transit
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: python3 scripts/update_transit.py
+      - name: Publish validated station data
+        run: |
+          mkdir -p /tmp/transit-data
+          cp data/transit-*.json /tmp/transit-data/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git reset --hard origin/main
+            cp /tmp/transit-data/* data/
+            git add data/transit-*.json
+            if git diff --cached --quiet; then exit 0; fi
+            git commit -m "Refresh station ridership"
+            if git push origin HEAD:main; then exit 0; fi
+            sleep 3
+          done
+          exit 1
