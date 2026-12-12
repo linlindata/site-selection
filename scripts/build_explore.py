@@ -45,7 +45,7 @@ for k,a in bins.items():
     center=min(shops,key=lambda p:distance(cy,cx,p["lat"],p["lon"]))
     lat,lon=center["lat"],center["lon"];name=district(lat,lon)
     if not name:continue
-    dy=R/110000;dx=dy/math.cos(math.radians(lat));counts=dict(retail=0,food=0,transport=0,parking=0,shoes=0,clothes=0,beauty=0,total=0);anchors=[]
+    dy=R/110000;dx=dy/math.cos(math.radians(lat));counts=dict(retail=0,food=0,transport=0,parking=0,shoes=0,clothes=0,beauty=0,total=0);anchors=[];types=defaultdict(int)
     for y in range(math.floor((lat-dy)*SCALE),math.floor((lat+dy)*SCALE)+1):
         for x in range(math.floor((lon-dx)*SCALE),math.floor((lon+dx)*SCALE)+1):
             for p in bins.get((y,x),[]):
@@ -53,6 +53,8 @@ for k,a in bins.items():
                 if dd>R:continue
                 t=p["tags"];shop=t.get("shop");amen=t.get("amenity")
                 counts["total"]+=1
+                if shop:types["shop:"+shop]+=1
+                elif amen in ("restaurant","cafe","fast_food"):types["amenity:"+amen]+=1
                 if shop:
                     counts["retail"]+=1
                     if shop in ("shoes","clothes"):counts[shop]+=1
@@ -65,7 +67,7 @@ for k,a in bins.items():
     activity=counts["retail"]+counts["food"]
     if activity<5:continue
     anchors.sort();names=list(dict.fromkeys(x[1] for x in anchors))[:3]
-    candidates[name[:3]].append(dict(area=name,lat=lat,lon=lon,counts=counts,anchors=names,activity=activity))
+    candidates[name[:3]].append(dict(area=name,lat=lat,lon=lon,counts=counts,types=dict(types),anchors=names,activity=activity))
 out={}
 for county,rows in candidates.items():
     rows.sort(key=lambda p:(-p["activity"],-p["counts"]["transport"],p["lat"],p["lon"]))
@@ -77,6 +79,6 @@ for county,rows in candidates.items():
         if len(chosen)>=35:break
     out[county]=chosen
 if len(out)<20:raise ValueError("Too few county clusters "+str(len(out)))
-obj=dict(schema=1,radius=R,source=m["source"],fetchedAt=m["fetchedAt"],osmUpdated=m.get("osmUpdated"),method="500m circle; candidate from commercial POI cluster; min 5 retail/food records; 900m separation; up to 35 per county; not official trade areas or footfall",counties=out,total=sum(map(len,out.values())))
+obj=dict(schema=2,radius=R,source=m["source"],fetchedAt=m["fetchedAt"],osmUpdated=m.get("osmUpdated"),method="500m circle; candidate from commercial POI cluster; min 5 retail/food records; 900m separation; up to 35 per county; not official trade areas or footfall",counties=out,total=sum(map(len,out.values())))
 (D/"explore.json").write_text(json.dumps(obj,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
 print("explore",obj["total"],"counties",len(out),{k:len(v) for k,v in out.items()},flush=True)
