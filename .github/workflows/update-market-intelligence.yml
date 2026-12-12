@@ -1,0 +1,40 @@
+name: Refresh market intelligence
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '45 1 * * 1'
+  push:
+    paths:
+      - 'scripts/update_market_intelligence.py'
+      - '.github/workflows/update-market-intelligence.yml'
+permissions:
+  contents: write
+concurrency:
+  group: market-intelligence
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: python3 scripts/update_market_intelligence.py
+      - name: Publish validated aggregates
+        run: |
+          mkdir -p /tmp/intel
+          cp data/intel-*.json /tmp/intel/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git reset --hard origin/main
+            cp /tmp/intel/*.json data/
+            git add data/intel-*.json
+            if git diff --cached --quiet; then exit 0; fi
+            git commit -m "Refresh district market intelligence"
+            if git push origin HEAD:main; then exit 0; fi
+            sleep 3
+          done
+          exit 1
