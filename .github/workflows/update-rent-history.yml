@@ -1,0 +1,39 @@
+name: Refresh historical retail rent
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '15 1 5 * *'
+  push:
+    paths:
+      - 'scripts/update_rent_history.py'
+      - '.github/workflows/update-rent-history.yml'
+permissions:
+  contents: write
+concurrency:
+  group: historical-retail-rent
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: python3 scripts/update_rent_history.py
+      - name: Publish validated history
+        run: |
+          cp data/rent-history.json /tmp/rent-history.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git reset --hard origin/main
+            cp /tmp/rent-history.json data/rent-history.json
+            git add data/rent-history.json
+            if git diff --cached --quiet; then exit 0; fi
+            git commit -m "Refresh historical shop rents"
+            if git push origin HEAD:main; then exit 0; fi
+            sleep 3
+          done
+          exit 1
