@@ -1,0 +1,39 @@
+name: Refresh mall selection catalogue
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '45 5 * * 1'
+  push:
+    paths:
+      - 'scripts/build_mall_sites.py'
+      - '.github/workflows/build-mall-sites.yml'
+permissions:
+  contents: write
+concurrency:
+  group: mall-sites
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: python3 scripts/build_mall_sites.py
+      - name: Publish validated catalog
+        run: |
+          cp data/mall-sites.json /tmp/mall-sites.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git reset --hard origin/main
+            cp /tmp/mall-sites.json data/mall-sites.json
+            git add data/mall-sites.json
+            if git diff --cached --quiet; then exit 0; fi
+            git commit -m "Refresh mall selection catalog"
+            if git push origin HEAD:main; then exit 0; fi
+            sleep 3
+          done
+          exit 1
