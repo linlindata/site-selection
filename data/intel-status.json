@@ -1,0 +1,1 @@
+{"attempted": "2026-12-12T16:36:34.758816+08:00", "sources": {"dayA": {"ok": true, "count": 368, "period": "2020-11"}, "dayB": {"ok": true, "count": 368, "period": "2020-11"}, "night": {"ok": true, "count": 368, "period": "2020-11"}, "trips": {"ok": false, "error": "insufficient district coverage {'2020-11': 1}"}, "business": {"ok": true, "count": 1716881, "period": null}}}
