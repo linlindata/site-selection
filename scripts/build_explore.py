@@ -87,14 +87,20 @@ for k,a in bins.items():
 out={}
 for county,rows in candidates.items():
     rows.sort(key=lambda p:(-p["activity"],-p["counts"]["transport"],p["lat"],p["lon"]))
-    # Separate candidates spatially; retain up to 35 per county and at least one per district where possible.
+    # First preserve the strongest qualifying candidate in each district; then add distinct clusters.
     chosen=[]; used=set()
     for p in rows:
-        if any(distance(p["lat"],p["lon"],q["lat"],q["lon"])<900 for q in chosen):continue
+        if p["area"] in used:continue
         chosen.append(p);used.add(p["area"])
-        if len(chosen)>=35:break
+    limit=max(60,len(chosen))
+    for p in rows:
+        if len(chosen)>=limit:break
+        if any(distance(p["lat"],p["lon"],q["lat"],q["lon"])<900 for q in chosen):continue
+        chosen.append(p)
+    chosen.sort(key=lambda p:(-p["activity"],-p["counts"]["transport"],p["lat"],p["lon"]))
     out[county]=chosen
-if len(out)<20:raise ValueError("Too few county clusters "+str(len(out)))
-obj=dict(schema=3 if "cuisine" in m.get("features",[]) else 2,features=m.get("features",[]),radius=R,source=m["source"],fetchedAt=m["fetchedAt"],osmUpdated=m.get("osmUpdated"),method="500m circle; candidate from commercial POI cluster; min 5 retail/food records; 900m separation; up to 35 per county; not official trade areas or footfall",counties=out,total=sum(map(len,out.values())))
+if len(out)!=22:raise ValueError("Too few county clusters "+str(len(out)))
+if "cuisine" in m.get("features",[]) and not any(p["cuisines"] for rows in out.values() for p in rows):raise ValueError("Missing cuisine coverage")
+obj=dict(schema=3 if "cuisine" in m.get("features",[]) else 2,features=m.get("features",[]),radius=R,source=m["source"],fetchedAt=m["fetchedAt"],osmUpdated=m.get("osmUpdated"),method="500m circle; candidate from commercial POI cluster; min 5 retail/food records; strongest qualifying point per district first; additional points separated by 900m; up to 60 per county; not official trade areas or footfall",counties=out,total=sum(map(len,out.values())))
 (D/"explore.json").write_text(json.dumps(obj,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
 print("explore",obj["total"],"counties",len(out),{k:len(v) for k,v in out.items()},flush=True)
