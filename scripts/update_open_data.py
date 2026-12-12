@@ -52,61 +52,83 @@ def population():
                 if not obj.get("responseData"):raise ValueError("Missing page")
                 data+=obj["responseData"]
             if len(data)<7000:raise ValueError("Incomplete national village coverage")
-            seen=set(); agg=defaultdict(lambda:[0,0,0])
+            seen=set(); agg=defaultdict(lambda:[0,0,0]); age=defaultdict(lambda:[[0]*101,[0]*101])
             for r in data:
                 key=district(r.get("site_id"));v=norm(r.get("village"))
                 if not key or not v or v in ("合計","總計"):continue
                 if (key,v) in seen:raise ValueError("Duplicate village")
                 vals=[num(r.get(k)) for k in ("people_total","household_no","people_total_f")]
                 if any(v is None for v in vals):raise ValueError("Missing population column")
+                males=[num(r.get(f"people_age_{i:03d}_m" if i<100 else "people_age_100up_m")) for i in range(101)]
+                females=[num(r.get(f"people_age_{i:03d}_f" if i<100 else "people_age_100up_f")) for i in range(101)]
+                if any(x is None or x<0 or x!=int(x) for x in males+females):raise ValueError("Missing/invalid age fields")
+                if sum(females)!=vals[2] or sum(males)+sum(females)!=vals[0]:raise ValueError("Age totals mismatch "+key+" "+v)
                 seen.add((key,v));a=agg[key]
                 for i,x in enumerate(vals):a[i]+=int(x)
+                for i in range(101):
+                    age[key][0][i]+=int(males[i]);age[key][1][i]+=int(females[i])
             if len(agg)<350 or not 20_000_000<sum(a[0] for a in agg.values())<26_000_000:raise ValueError("Population coverage check failed")
-            emit("population",{k:{"population":a[0],"households":a[1],"femalePct":round(a[2]*100/a[0],2) if a[0] else None} for k,a in agg.items()},base,period)
+            emit("population",{k:{"population":a[0],"households":a[1],"femalePct":round(a[2]*100/a[0],2) if a[0] else None,"male":a[0]-a[2],"female":a[2],"ageMale":age[k][0],"ageFemale":age[k][1]} for k,a in agg.items()},base,period)
             return
         except Exception as e:print(period,type(e).__name__,str(e)[:300])
     raise ValueError("No complete recent population month")
 def income():
-    # National tax statistics: preserve official district totals; never average village medians.
-    url="https://www.fia.gov.tw/WEB/fia/ias/ias111/111_165-9.csv"
-    records=rows(get(url))
-    print("income columns",list(records[0]) if records else [])
-    data={};city="";area=None
+    # Use official district subtotal rows, matched against the known 368 district names.
+    expected=set(json.loads((OUT/"district-locations.json").read_text(encoding="utf-8"))["districts"])
     total_labels={"合計","總計","小計","總合計","全區","全鄉","全鎮","全市","全區合計","全鄉合計","全鎮合計","全市合計"}
-    for r in records:
-        raw=norm(field(r,"縣市別","縣市","縣市名稱"))
-        d=norm(field(r,"鄉鎮市區","鄉鎮市區別"))
-        v=norm(field(r,"村里","村里別"))
-        # The national CSV uses a combined geography in its first column.
-        # Recognize only explicit city/district text, never infer district from village name.
-        new_area=None
-        for label in (raw,d):
-            if not label:continue
-            for c in CITIES.values():
-                if label.startswith(c):
-                    if c!=city:area=None
-                    city=c
-                    break
-            if label==city:
-                area=None
-                continue
-            clean=re.sub(r"(合計|小計|總計)$","",label)
-            candidate=district(clean,city)
-            if candidate and candidate!=city:new_area=candidate
-        if new_area:area=new_area
-        if not area:continue
-        is_total=(v in total_labels or v in (area,area[3:]) or v in (area+"合計",area[3:]+"合計"))
-        if not is_total:continue
-        n=num(field(r,"納稅單位(戶)","納稅單位"));a=num(field(r,"平均數","平均數(千元)"));m=num(field(r,"中位數","中位數(千元)"))
-        if a is None or m is None or n is None or min(a,m,n)<=0:continue
-        value={"average":round(a*1000),"median":round(m*1000),"taxUnits":int(n)}
-        if area in data and data[area]!=value:raise ValueError("Ambiguous district totals "+area)
-        data[area]=value
-    print("income geography sample",[(field(r,"縣市別","縣市","縣市名稱"),field(r,"鄉鎮市區"),field(r,"村里")) for r in records[:15]],flush=True)
-    print("income total labels",[(field(r,"縣市別","縣市"),field(r,"村里")) for r in records if "合計" in field(r,"村里") or "小計" in field(r,"村里")][:15],flush=True)
-    print("income validated totals",len(data),flush=True)
-    if len(data)<300 or len({k[:3] for k in data})<20:raise ValueError("National income district totals not confidently identified")
-    emit("income",data,url,"111年度（2022）")
+    for year in (112,111):
+        url=f"https://www.fia.gov.tw/WEB/fia/ias/ias{year}/{year}_165-9.csv"
+        try:
+            records=rows(get(url))
+            print("income year",year,"rows",len(records),"columns",list(records[0]) if records else [],flush=True)
+            print("income first geography",[(list(r.values())[:2], list(r.values())[2:5]) for r in records[:35]],flush=True)
+            city="";area=None;totals=defaultdict(list);village_n=defaultdict(int)
+            for r in records:
+                raw=norm(field(r,"縣市別","縣市","縣市名稱"))
+                d=norm(field(r,"鄉鎮市區","鄉鎮市區別"))
+                v=norm(field(r,"村里","村里別"))
+                explicit=None; county_total=False
+                for label in (raw,d):
+                    if not label:continue
+                    clean=re.sub(r"(合計|小計|總計)$","",label)
+                    for c in CITIES.values():
+                        if clean.startswith(c):
+                            if city!=c:area=None
+                            city=c
+                            break
+                    if clean in CITIES.values():
+                        if label!=clean:county_total=True;area=None
+                        continue
+                    candidate=clean if clean in expected else city+clean
+                    if candidate in expected:explicit=candidate;area=candidate
+                    elif any(label.startswith(c) for c in CITIES.values()):area=None
+                if county_total or not area:continue
+                n=num(field(r,"納稅單位(戶)","納稅單位"));a=num(field(r,"平均數","平均數(千元)"));m=num(field(r,"中位數","中位數(千元)"))
+                if n is None or n<=0:continue
+                is_total=v in total_labels or v in (area,area[3:],area+"合計",area[3:]+"合計") or (not v and explicit is not None)
+                if is_total:
+                    if a is None or m is None or min(a,m)<=0:continue
+                    q1=num(field(r,"第一分位數"));q3=num(field(r,"第三分位數"))
+                    value={"average":round(a*1000),"median":round(m*1000),"taxUnits":int(n),"q1":round(q1*1000) if q1 is not None else None,"q3":round(q3*1000) if q3 is not None else None}
+                    totals[area].append(value)
+                elif v and v not in ("其他","不詳"):
+                    village_n[area]+=int(n)
+            data={}
+            for key,vs in totals.items():
+                unique={json.dumps(v,sort_keys=True):v for v in vs}
+                candidates=list(unique.values())
+                n=village_n[key]
+                # A county subtotal can follow a district subtotal in the CSV; match the district village sum.
+                exact=[v for v in candidates if n and abs(v["taxUnits"]-n)<=max(2,n*.005)]
+                if len(exact)==1:data[key]=exact[0]
+                elif len(candidates)==1 and n and abs(candidates[0]["taxUnits"]-n)<=max(5,n*.03):data[key]=candidates[0]
+                else:print("income unmatched",key,"village units",n,"candidate units",[v["taxUnits"] for v in candidates],flush=True)
+            print("income validated",year,len(data),"missing",sorted(expected-set(data))[:25],flush=True)
+            if len(data)<350 or len({k[:3] for k in data})<22:raise ValueError("District subtotal validation failed")
+            emit("income",data,url,f"{year}年度（{year+1911}）")
+            return
+        except Exception as e:print("income source failed",year,type(e).__name__,str(e)[:300],flush=True)
+    raise ValueError("No validated official district income snapshot")
 def rent():
     url="https://plvr.land.moi.gov.tw/opendata/lvr_landCcsv.zip"
     agg=defaultdict(list); periods=[]
