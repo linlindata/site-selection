@@ -1,1 +1,1 @@
-[{"type":"node","id":13016629644,"lat":22.809063,"lon":120.5022927,"tags":{"name":"全家便利商店","shop":"convenience"}},{"type":"way","id":1416443436,"lat":22.8082508,"lon":120.5016452,"tags":{"name":"7-Eleven","shop":"convenience"}}]
+[{"type":"node","id":13016629644,"lat":22.809063,"lon":120.5022927,"tags":{"name":"全家便利商店","shop":"convenience"}},{"type":"node","id":13375130955,"lat":22.8099171,"lon":120.5027727,"tags":{"name":"里港三和路郵局","amenity":"post_office"}},{"type":"way","id":1416443436,"lat":22.8082508,"lon":120.5016452,"tags":{"name":"7-Eleven","shop":"convenience"}}]

@@ -1,1 +1,1 @@
-[{"type":"way","id":444301121,"lat":24.37864,"lon":120.8877938,"tags":{"name":"第一停車場","amenity":"parking"}},{"type":"way","id":1560135939,"lat":24.3806153,"lon":120.8828501,"tags":{"name":"東和百年雜貨店 - 馬那邦休閒雜貨店","shop":"convenience"}}]
+[{"type":"node","id":1513719269,"lat":24.3752745,"lon":120.8903152,"tags":{"tourism":"guest_house"}},{"type":"way","id":444301121,"lat":24.37864,"lon":120.8877938,"tags":{"name":"第一停車場","amenity":"parking"}},{"type":"way","id":1560135939,"lat":24.3806153,"lon":120.8828501,"tags":{"name":"東和百年雜貨店 - 馬那邦休閒雜貨店","shop":"convenience"}}]

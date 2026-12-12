@@ -1,1 +1,1 @@
-[{"type":"node","id":10143076713,"lat":23.7164097,"lon":120.1992967,"tags":{"name":"五條港安西府","name:zh-Hant":"五條港安西府","highway":"bus_stop"}}]
+[{"type":"node","id":10143076713,"lat":23.7164097,"lon":120.1992967,"tags":{"name":"五條港安西府","name:zh-Hant":"五條港安西府","highway":"bus_stop"}},{"type":"node","id":12896631767,"lat":23.700192,"lon":120.1987774,"tags":{"name":"臺西郵局","amenity":"post_office"}},{"type":"way","id":330788164,"lat":23.7200589,"lon":120.1897171,"tags":{"name":"臺西鄉立幼兒園","amenity":"kindergarten"}}]

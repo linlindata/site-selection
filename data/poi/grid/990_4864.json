@@ -1,1 +1,1 @@
-[{"type":"node","id":6463276585,"lat":24.7548288,"lon":121.6237932,"tags":{"name":"杉舞三生農場","amenity":"cafe"}},{"type":"way","id":204496932,"lat":24.7522588,"lon":121.6128418,"tags":{"amenity":"parking"}}]
+[{"type":"node","id":6463276585,"lat":24.7548288,"lon":121.6237932,"tags":{"name":"杉舞三生農場","amenity":"cafe","cuisine":"coffee_shop"}},{"type":"way","id":204496932,"lat":24.7522588,"lon":121.6128418,"tags":{"amenity":"parking"}}]

@@ -1,1 +1,1 @@
-[{"type":"node","id":13720093073,"lat":24.8508788,"lon":121.5867669,"tags":{"amenity":"restaurant"}},{"type":"node","id":13720093075,"lat":24.8513692,"lon":121.5859797,"tags":{"name":"阿玉土雞","amenity":"restaurant"}}]
+[{"type":"node","id":13720093073,"lat":24.8508788,"lon":121.5867669,"tags":{"amenity":"restaurant"}},{"type":"node","id":13720093075,"lat":24.8513692,"lon":121.5859797,"tags":{"name":"阿玉土雞","amenity":"restaurant"}},{"type":"way","id":653872003,"lat":24.8508324,"lon":121.586826,"tags":{"name":"玉山居","tourism":"hostel"}}]

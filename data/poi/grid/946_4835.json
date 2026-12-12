@@ -1,1 +1,1 @@
-[{"type":"node","id":3439361906,"lat":23.6625012,"lon":120.8767475,"tags":{"name":"十八重溪","highway":"bus_stop"}},{"type":"node","id":3439361907,"lat":23.6625813,"lon":120.8768809,"tags":{"name":"十八重溪","highway":"bus_stop"}}]
+[{"type":"node","id":3439361906,"lat":23.6625012,"lon":120.8767475,"tags":{"name":"十八重溪","highway":"bus_stop"}},{"type":"node","id":3439361907,"lat":23.6625813,"lon":120.8768809,"tags":{"name":"十八重溪","highway":"bus_stop"}},{"type":"way","id":813847470,"lat":23.6704466,"lon":120.875368,"tags":{"name":"豐丘體技場","leisure":"sports_centre"}}]

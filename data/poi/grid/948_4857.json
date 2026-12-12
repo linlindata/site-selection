@@ -1,1 +1,1 @@
-[{"type":"node","id":3266667083,"lat":23.7222892,"lon":121.4291892,"tags":{"highway":"bus_stop"}},{"type":"node","id":3266670723,"lat":23.7241947,"lon":121.4344839,"tags":{"highway":"bus_stop"}}]
+[{"type":"node","id":3266667083,"lat":23.7222892,"lon":121.4291892,"tags":{"highway":"bus_stop"}},{"type":"node","id":3266670723,"lat":23.7241947,"lon":121.4344839,"tags":{"highway":"bus_stop"}},{"type":"way","id":684291230,"lat":23.7102746,"lon":121.4325778,"tags":{"amenity":"driving_school"}}]

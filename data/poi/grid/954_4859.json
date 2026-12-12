@@ -1,1 +1,1 @@
-[{"type":"way","id":201906960,"lat":23.8583791,"lon":121.4925647,"tags":{"name":"小雨蛙","amenity":"restaurant"}}]
+[{"type":"node","id":3904165311,"lat":23.8589549,"lon":121.4931643,"tags":{"name":"葛莉絲莊園","tourism":"guest_house"}},{"type":"way","id":201906960,"lat":23.8583791,"lon":121.4925647,"tags":{"name":"小雨蛙","amenity":"restaurant","cuisine":"chinese","tourism":"guest_house"}},{"type":"way","id":536939336,"lat":23.8606485,"lon":121.4796251,"tags":{"name":"梯田山民宿","tourism":"guest_house"}}]
