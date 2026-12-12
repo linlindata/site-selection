@@ -92,6 +92,20 @@ const catalog = require('../data/explore.json');
  assert.ok((await page.locator('#coords').textContent()).includes('25.05200'));
  assert.equal(await page.locator('#districtPick').inputValue(),'臺北市中山區');
  console.log('PASS storefront address selection (mocked Photon), district synchronization, analysis and coordinate validation');
+ await page.locator('#modeRecommend').click();
+ await page.locator('#recMall').click();
+ await page.waitForFunction(()=>document.querySelectorAll('#mallPick option').length>50,{},{timeout:30000});
+ await page.locator('#mallCity').selectOption('新竹縣');
+ await page.locator('#mallSearch').fill('遠東百貨');
+ await page.waitForFunction(()=>document.querySelectorAll('#mallPick option').length===2);
+ assert.ok((await page.locator('#mallSelection').textContent()).includes('竹北'));
+ await page.locator('#mallAnalyze').click();
+ await page.waitForFunction(()=>document.querySelector('#status').dataset.state==='success',{},{timeout:30000});
+ assert.equal(await page.locator('#districtPick').inputValue(),'新竹縣竹北市');
+ assert.ok((await page.locator('#resultLocation').textContent()).includes('遠東百貨'));
+ await page.locator('#mallPanel summary').click();
+ console.log('PASS mall catalogue, county and name filtering, direct analysis');
+
 
  await page.locator('#modeExplore').click();
  await page.waitForFunction(()=>document.querySelectorAll('#exploreCards .clusterCard').length===9);
