@@ -1,1 +1,1 @@
-{"updated": "2026-12-12T18:32:53.468966+08:00", "sources": {"taipei": {"ok": true, "period": "2026-10", "stations": 123, "count": 8528160}, "rail": {"ok": true, "period": "2026-11", "stations": 239, "count": 7170}}}
+{"updated": "2026-12-12T18:35:29.371696+08:00", "sources": {"taipei": {"ok": true, "period": "2026-10", "stations": 123, "count": 8528160}, "rail": {"ok": true, "period": "2026-11", "stations": 239, "count": 7170}, "taoyuan": {"ok": true, "period": "2026-10", "stations": 22, "count": 22}}}
