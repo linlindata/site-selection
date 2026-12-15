@@ -234,6 +234,44 @@ const catalog = require('../data/explore.json');
  assert.equal(await page.locator('#exploreIndustry').inputValue(),'hotpot');
  if(catalog.schema===3){const rows=catalog.counties['新北市'].filter(x=>(x.area+' '+x.anchors.join(' ')).includes('板橋'));const count=x=>Object.entries(x.cuisines||{}).reduce((n,[k,v])=>n+(k.split(';').some(t=>['hot_pot','hotpot','shabu_shabu'].includes(t))?v:0),0);const actual=Number(await page.locator('#exploreCards .clusterMetric strong').nth(1).textContent());assert.equal(actual,Math.max(...rows.map(count)))}else{assert.equal(await page.locator('#exploreCards .clusterMetric strong').nth(1).textContent(),'—')}
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Mobile page overflows horizontally');
+
+ // V3.7: independent tablet and desktop browser acceptance.
+ for(const [width,height,touch] of [[768,1024,true],[1024,768,true],[1280,800,false],[1440,900,false],[1920,1080,false]]){
+   const d=await browser.newPage({viewport:{width,height},hasTouch:touch,deviceScaleFactor:1});
+   const pageErrors=[];d.on('pageerror',e=>pageErrors.push(e.message));
+   try{
+     await d.route('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',r=>r.fulfill({path:require.resolve('leaflet/dist/leaflet.js'),contentType:'application/javascript'}));
+     await d.route('https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',r=>r.fulfill({path:require.resolve('leaflet/dist/leaflet.css'),contentType:'text/css'}));
+     await d.route('https://tile.openstreetmap.org/**',r=>r.fulfill({contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2ioAAAAASUVORK5CYII=','base64')}));
+     await d.goto('http://127.0.0.1:8765/',{waitUntil:'domcontentloaded'});
+     await d.waitForFunction(()=>!document.querySelector('#recRun').disabled,{},{timeout:45000});
+     const initial=await d.evaluate(()=>({doc:document.documentElement.scrollWidth,form:document.querySelector('.recIntro').getBoundingClientRect().width,empty:document.querySelector('.desktopRecEmpty').getBoundingClientRect().width}));
+     assert.ok(initial.doc<=width+1&&initial.form>=250&&initial.empty>0,'Desktop/tablet landing layout '+JSON.stringify({width,...initial}));
+     await d.locator('#recRun').click();
+     assert.equal(await d.locator('#recCards .recCard').count(),10);
+     assert.equal(await d.locator('#decisionMapPanel').isVisible(),false);
+     assert.equal(await d.locator('#decisionComparePanel').isVisible(),false);
+     const result=await d.evaluate(()=>({doc:document.documentElement.scrollWidth,list:document.querySelector('#recListTitle').getBoundingClientRect().top,quality:document.querySelector('#decisionQuality').getBoundingClientRect().top}));
+     assert.ok(result.doc<=width+1&&result.list<result.quality,'Result hierarchy '+JSON.stringify({width,...result}));
+     await d.locator('#decisionMapBtn').click();
+     await d.waitForFunction(()=>document.querySelectorAll('#decisionMap .decisionMarker').length===10);
+     await d.locator('#modeExplore').click();
+     await d.waitForFunction(()=>document.querySelectorAll('#exploreCards .clusterCard').length>0);
+     assert.ok(await d.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Explore overflow '+width);
+     await d.locator('#modeDetail').click();
+     assert.ok(await d.locator('.detailJump a').count()>=6);
+     assert.ok(await d.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Detail overflow '+width);
+     await d.locator('.detailJump a[href="#details"]').click();
+     await d.locator('#modeLease').click();
+     assert.ok(await d.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Lease overflow '+width);
+     await d.locator('#sourcePageLink').click();
+     await d.waitForURL('**/sources.html');
+     assert.equal(await d.locator('.source-line').count(),24);
+     assert.ok(await d.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Sources overflow '+width);
+     assert.deepEqual(pageErrors,[]);
+     console.log('PASS desktop/tablet viewport',width,height,JSON.stringify(initial));
+   }finally{await d.close()}
+ }
  assert.deepEqual(errors,[]);
  console.log('PASS mobile: nationwide selection, ranking, search, comparison, site analysis, filter, back navigation; no JavaScript errors');
  }finally{await browser.close()}
